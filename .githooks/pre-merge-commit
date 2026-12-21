@@ -1,0 +1,4 @@
+#!/bin/sh
+# 규칙 무결성 검사(스테이징 기준). 설치: python3 tools/governance/installHooks.py
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec python3 tools/governance/checkRules.py staged

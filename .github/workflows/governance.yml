@@ -1,0 +1,25 @@
+name: governance
+
+# 규칙 무결성 검사. 로컬 훅을 건너뛴 커밋도 여기서 다시 본다(R9).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - name: 규칙 검사(PR 범위)
+        if: github.event_name == 'pull_request'
+        run: python3 tools/governance/checkRules.py range "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+      - name: 규칙 검사(전체)
+        run: python3 tools/governance/checkRules.py tree HEAD
+      - name: 검사기 시험
+        run: python3 -m unittest discover -s tools/governance -p 'test*.py'

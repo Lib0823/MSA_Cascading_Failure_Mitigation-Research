@@ -80,6 +80,9 @@ S1과 S3는 관측 증상이 유사하지만 정답이 상충한다. 실측에�
 ├── README.md
 ├── CLAUDE.md                 # Claude Code 작업 규칙 (하네스 · 커밋 규칙)
 │
+├── governance/               # 연구 기준 문서 (Charter · Evidence · Scope · Criteria · 규칙 등록부 R · 에이전트 지침 · 실험 프로필)
+├── .githooks/                # 규칙 무결성 hook (설치: python3 tools/governance/installHooks.py)
+│
 ├── docs/
 │   ├── proposal.md           # 연구계획서 (아키텍처 설계, 실험 설계, 심사 방어 전략, 참고문헌)
 │   ├── paper/                # 2027 춘계 학회 원고 초안 · 골격 · 그림 · 분량 추정기
@@ -108,7 +111,7 @@ S1과 S3는 관측 증상이 유사하지만 정답이 상충한다. 실측에�
 ├── deploy/k8s/               # K8s 매니페스트 (기본 · Compose 등가 · 로컬 접속)
 ├── ontology_temp/            # 도메인 온톨로지 원본 (OWL · 요약)
 ├── devkit/                   # 온톨로지 스캔 결과 · 뷰어
-├── tools/                    # 문서 링크 검사기
+├── tools/                    # 문서 링크 검사기 · governance/ 규칙 검사기
 ├── data/                     # 초기 구조로 남은 빈 폴더 (raw · processed · sample)
 └── assets/                   # 초기 구조로 남은 빈 폴더 (diagrams · figures · images)
 ```

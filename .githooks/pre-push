@@ -1,0 +1,4 @@
+#!/bin/sh
+# 원격 반영 전 최종 검사. 훅을 건너뛴 커밋도 여기서 다시 본다.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec python3 tools/governance/checkRules.py pre-push

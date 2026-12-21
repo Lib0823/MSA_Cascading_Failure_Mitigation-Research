@@ -13,9 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.9'
+      # 러너의 기본 python3 을 쓴다(표준 라이브러리만 쓰므로 설치할 것이 없다)
       - name: 규칙 검사(PR 범위)
         if: github.event_name == 'pull_request'
         run: python3 tools/governance/checkRules.py range "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"

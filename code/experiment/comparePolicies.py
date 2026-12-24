@@ -368,6 +368,12 @@ def main() -> int:
     for cell in cells:
         byPolicy[cell["policy"]].append(cell)
 
+    # 🔒 A7 은 공통 임계값이 다르면 다른 정책이다. 섞은 중앙값은 아무것도 뜻하지 않는다.
+    commonThresholds = sorted({c.get("commonThreshold") for c in byPolicy.get("A7", [])}, key=str)
+    if len(commonThresholds) > 1:
+        print(f"🔴 A7 셀의 공통 임계값이 여럿이다: {commonThresholds}. 원장을 나눠서 본다.")
+        return 1
+
     print(f"완료 셀 {len(cells)} / 정책 {sorted(byPolicy)}")
     print(f"주입 ±{arguments.settleSeconds:.0f}초는 과도 구간으로 버림\n")
 

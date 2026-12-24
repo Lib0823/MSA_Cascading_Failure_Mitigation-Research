@@ -14,6 +14,7 @@ P5  병목 유형에 따라 선택이 달라진다        — 같은 신뢰도, 
 P6  리드타임 제약이 조치를 배제한다         — ℓₐ ≥ L_pred
 P7  적용 지점이 조치 종류로 결정된다        — 위험 노드와 다를 수 있음
 P8  κ=0 이면 순수 기대비용 최소화로 환원된다
+P9  공통 임계값(A7)은 개입 기준만 바꾼다    — 조치 선택은 A5 와 같음
 """
 
 from __future__ import annotations
@@ -192,6 +193,45 @@ def checkKappaZeroReduction() -> tuple[bool, str]:
     return True, f"κ=0 에서 u 와 무관하게 {first.action}"
 
 
+def checkCommonThreshold() -> tuple[bool, str]:
+    """P9 — 비교군 A7 이 A5 와 **개입 기준에서만** 다르다 (EC-H2).
+
+    A5 가 개입한 지점에서 A7 도 개입하면 조치가 같아야 하고, A7 의 개입 여부는 병목과
+    무관하게 `p_eff > 공통 임계값` 하나로 정해져야 한다. 비용함수가 어떤 신뢰도로도
+    고르지 않는 조치는 임계값을 0 으로 낮춰도 나오면 안 된다.
+    """
+    proposed = PolicyEngine(defaultProfiles(), AVAILABILITY_LOSS, kappa=1.0)
+    differing = 0
+    for common in (0.0, 0.2, 0.46, 0.8):
+        baseline = PolicyEngine(defaultProfiles(), AVAILABILITY_LOSS, kappa=1.0,
+                                commonThreshold=common)
+        for step in range(0, 101):
+            for uncertainty in (0.0, 0.01, 0.04):
+                for bottleneck in ("S1", "S3"):
+                    arguments = ("payment", "service", bottleneck, step / 100, uncertainty,
+                                 AMPLE_LEAD)
+                    own, other = proposed.decide(*arguments), baseline.decide(*arguments)
+                    if own.effectiveRisk != other.effectiveRisk:
+                        return False, "p_eff 가 달라졌다"
+                    if (other.action != HOLD) != (other.effectiveRisk > common):
+                        return False, (f"{bottleneck} p_eff={other.effectiveRisk:.3f}: 개입 여부가 "
+                                       f"공통 임계값 {common} 을 따르지 않는다")
+                    if HOLD not in (own.action, other.action) and own.action != other.action:
+                        return False, f"{bottleneck}: 조치가 다르다 {own.action} / {other.action}"
+                    differing += own.action != other.action
+                # S2 는 서비스 노드에서 쓸 수 있는 조치가 없다(Brownout θ=1).
+                if baseline.decide("payment", "service", "S2", step / 100, uncertainty,
+                                   AMPLE_LEAD).action != HOLD:
+                    return False, "θ ≥ 1 인 조치가 공통 임계값에서 선택됐다"
+    if not differing:
+        return False, "두 정책의 결정이 한 번도 갈리지 않으면 비교가 성립하지 않는다"
+    late = PolicyEngine(defaultProfiles(), AVAILABILITY_LOSS, commonThreshold=0.2).decide(
+        "payment", "service", "S1", 0.9, 0.0, predictionLeadSeconds=0.01)
+    if late.action != HOLD:
+        return False, "리드타임 제약이 공통 임계값에서 풀렸다"
+    return True, f"p_eff·조치 선택은 같고 개입 여부만 갈린다 (격자에서 {differing}건)"
+
+
 CHECKS = (
     ("P1  θₐ 가 비용함수에서 유도됨", checkThresholdDerivation),
     ("P2  H4 전반 — S1 에서 Scale-out 배제", checkScaleOutExcludedInS1),
@@ -201,6 +241,7 @@ CHECKS = (
     ("P6  리드타임 제약이 조치를 배제", checkLeadTimeExclusion),
     ("P7  적용 지점이 조치 종류로 결정됨", checkApplyPoint),
     ("P8  κ=0 이면 기대비용 최소화로 환원", checkKappaZeroReduction),
+    ("P9  공통 임계값은 개입 기준만 바꿈", checkCommonThreshold),
 )
 
 

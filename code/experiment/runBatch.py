@@ -80,7 +80,9 @@ LEDGER_NAME = "ledger.jsonl"
 PREDICTOR = HERE.parent / "control" / "predictor.joblib"
 
 # Compose 에서 의미가 있는 정책. A1·A3 은 K8s 가 필요하다.
-COMPOSE_POLICIES = ("A2", "A4", "A5", "A6")
+COMPOSE_POLICIES = ("A2", "A4", "A5", "A6", "A7")
+# 기본 행렬. A7 은 공통 임계값을 먼저 정해야 돌릴 수 있어 기본에서 뺀다.
+DEFAULT_POLICIES = ("A2", "A4", "A5", "A6")
 # 주입이 구현된 시나리오. 여기 없는 이름은 **조용히 "주입 없음"으로 돌아간다** —
 # --scenarios 오타 하나로 장애 없는 데이터가 유효한 것처럼 쌓이므로 미리 막는다.
 KNOWN_SCENARIOS = ("normal", "s1", "s3")
@@ -109,6 +111,11 @@ def profileFingerprint() -> dict:
         "disruption": {f"{p.name}/{p.nodeType}": p.disruption
                        for p in policyEngine.defaultProfiles()},
     }
+
+
+def commonThresholdOf(policy: str, arguments) -> float | None:
+    """공통 임계값은 A7 셀에만 걸린다. 다른 정책의 셀에는 남기지 않는다."""
+    return arguments.commonThreshold if policy == "A7" else None
 
 
 def cellKey(policy: str, scenario: str, repeat: int) -> str:
@@ -149,6 +156,10 @@ def runCell(policy: str, scenario: str, repeat: int, arguments) -> dict:
     #    원장 항목의 `actionProfiles.digest` 와 같은 값이다.
     digest = profileFingerprint()["digest"]
     stem = f"{policy}-{scenario}-r{repeat}-{digest}"
+    # A7 은 엔진 지문이 같아도 공통 임계값이 다르면 다른 정책이다. 파일명에도 남긴다.
+    commonThreshold = commonThresholdOf(policy, arguments)
+    if commonThreshold is not None:
+        stem += f"-c{commonThreshold:g}"
     tracePath = RESULTS_DIR / f"trace-{stem}.jsonl"
     decisionPath = RESULTS_DIR / f"decisions-{stem}.jsonl"
 
@@ -177,7 +188,8 @@ def runCell(policy: str, scenario: str, repeat: int, arguments) -> dict:
             callGraph=json.loads((HERE.parent / "chain" / "callGraph.json")
                                  .read_text(encoding="utf-8")),
             policy=policy, periodSeconds=arguments.loopPeriodSeconds,
-            warmupTicks=warmupTicks, predictionLeadSeconds=arguments.horizonSeconds)
+            warmupTicks=warmupTicks, predictionLeadSeconds=arguments.horizonSeconds,
+            commonThreshold=commonThreshold)
 
         with HostLoadSampler() as hostLoad, \
              metricScraper.ChainScraper(runChain.NODE_ENDPOINTS, tracePath) as scraper, \
@@ -222,12 +234,15 @@ def runCell(policy: str, scenario: str, repeat: int, arguments) -> dict:
                                 .read_text(encoding="utf-8")),
         # 🔴 엔진 파라미터의 지문. 이것이 다르면 다른 코호트다 (profileFingerprint 주석).
         "actionProfiles": profileFingerprint(),
+        "commonThreshold": commonThreshold,
     }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="무인 야간 배치")
-    parser.add_argument("--policies", default=",".join(COMPOSE_POLICIES))
+    parser.add_argument("--policies", default=",".join(DEFAULT_POLICIES))
+    parser.add_argument("--commonThreshold", type=float, default=None,
+                        help="A7 의 공통 임계값(0~1). calibrateCommonThreshold.py 로 미리 정한다")
     parser.add_argument("--scenarios", default="s1,s3")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--resume", action="store_true",
@@ -269,6 +284,13 @@ def main() -> int:
         print(f"알 수 없는 정책: {unknownPolicies}  (가능: {list(controlLoop.POLICIES)})")
         return 1
 
+    if ("A7" in policies) != (arguments.commonThreshold is not None):
+        print("--commonThreshold 는 A7 을 돌릴 때만, 그리고 반드시 준다")
+        return 1
+    if arguments.commonThreshold is not None and not 0.0 <= arguments.commonThreshold <= 1.0:
+        print(f"공통 임계값은 0~1 이어야 한다: {arguments.commonThreshold}")
+        return 1
+
     cells = [(p, s, r) for p, s, r
              in itertools.product(policies, scenarios, range(1, arguments.repeats + 1))]
     # 순서를 섞는다. 고정 순서로 돌리면 머신이 더워지는 추세가 뒤쪽 조건에만 실린다.
@@ -279,12 +301,13 @@ def main() -> int:
     #    `cellKey` 만 보면, `Dₐ` 를 배선하고 다시 돌릴 때 배선 전 셀이 "완료" 로
     #    잡혀 **한 셀도 돌지 않는다.** 조용히 아무것도 안 하는 경로다.
     currentDigest = profileFingerprint()["digest"]
-    completed = {k for k, v in done.items()
-                 if v["status"] == "done"
-                 and ((v.get("actionProfiles") or {}).get("digest")) == currentDigest}
-    staleSkipped = sum(1 for k, v in done.items()
-                       if v["status"] == "done"
-                       and ((v.get("actionProfiles") or {}).get("digest")) != currentDigest)
+    def sameParameters(entry: dict) -> bool:
+        return ((entry.get("actionProfiles") or {}).get("digest") == currentDigest
+                and entry.get("commonThreshold") == commonThresholdOf(entry["policy"], arguments))
+
+    completed = {k for k, v in done.items() if v["status"] == "done" and sameParameters(v)}
+    staleSkipped = sum(1 for v in done.values()
+                       if v["status"] == "done" and not sameParameters(v))
     pending = [c for c in cells if cellKey(*c) not in completed]
 
     perCellSeconds = arguments.warmup + arguments.normalSeconds + arguments.faultSeconds + 55
@@ -295,7 +318,7 @@ def main() -> int:
         print(f"엔진 지문 {currentDigest}")
         if staleSkipped:
             print(f"  ⚠️ 다른 엔진 파라미터로 만든 완료 셀 {staleSkipped} 건은 "
-                  f"**완료로 보지 않는다** — θ 가 다르므로 다시 돌려야 한다")
+                  f"**완료로 보지 않는다** — θ 나 공통 임계값이 다르므로 다시 돌려야 한다")
     print(f"셀당 약 {perCellSeconds / 60:.1f}분 → 예상 {len(pending) * perCellSeconds / 3600:.1f}시간")
     unsupported = [p for p in policies if p not in COMPOSE_POLICIES]
     if unsupported:

@@ -42,6 +42,8 @@ from dataclasses import dataclass, field
 
 HOLD = "보류"
 INFINITE_THRESHOLD = float("inf")
+# 위험 확률은 1 을 넘지 못하므로 θ 가 여기에 닿으면 그 조치는 어떤 신뢰도로도 선택되지 않는다.
+UNREACHABLE_THRESHOLD = 1.0 - 1e-9
 
 # 조치별 적용 지점 (§2-C). 조치 종류와 노드 타입의 함수이며 탐색 대상이 아니다.
 #   caller = v 의 호출자,  self = v 자신
@@ -129,13 +131,24 @@ class Decision:
 
 
 class PolicyEngine:
-    """`A ∪ {보류}` 위에서 `ℓₐ < L_pred` 제약 하에 기대비용을 최소화한다."""
+    """`A ∪ {보류}` 위에서 `ℓₐ < L_pred` 제약 하에 기대비용을 최소화한다.
+
+    `commonThreshold` 를 주면 **개입 여부만** 공통 임계값으로 정한다(비교군 A7, EC-H2).
+    `p_eff`·리드타임·적용 지점·조치 사이의 비용 비교는 그대로이고, *"보류보다 싼가"*
+    (= `p_eff > θₐ`) 가 *"`p_eff` 가 공통 임계값을 넘는가"* 로 바뀐다. 그래서 두 엔진의
+    차이는 **기준이 조치마다 다른가** 하나다. 비용함수가 어떤 신뢰도로도 고르지 않는
+    조치(`θₐ ≥ 1`)는 공통 임계값에서도 후보가 아니다 — 넣으면 역효과인 조치까지 걸게 되어
+    비교군이 억지로 약해진다.
+    """
 
     def __init__(self, profiles: list[ActionProfile], availabilityLoss: float = 1.0,
-                 kappa: float = 1.0) -> None:
+                 kappa: float = 1.0, commonThreshold: float | None = None) -> None:
+        if commonThreshold is not None and not 0.0 <= commonThreshold <= 1.0:
+            raise ValueError(f"공통 임계값은 0~1 이어야 한다: {commonThreshold}")
         self.profiles = profiles
         self.availabilityLoss = availabilityLoss
         self.kappa = kappa
+        self.commonThreshold = commonThreshold
 
     def decide(self, node: str, nodeType: str, bottleneck: str, meanRisk: float,
                uncertainty: float, predictionLeadSeconds: float) -> Decision:
@@ -144,6 +157,10 @@ class PolicyEngine:
 
         candidates = []
         best = (HOLD, None, holdCost, INFINITE_THRESHOLD)
+        common = self.commonThreshold
+        gateOpen = common is not None and risk > common
+        # 공통 임계값을 넘었으면 보류와 비교하지 않고 조치끼리만 비교한다.
+        bestCost = INFINITE_THRESHOLD if gateOpen else holdCost
         for profile in self.profiles:
             if profile.nodeType != nodeType:
                 continue
@@ -165,14 +182,24 @@ class PolicyEngine:
             candidates.append({"action": profile.name, "excluded": None,
                                "threshold": threshold, "expectedCost": cost,
                                "beatsHold": cost < holdCost})
-            if cost < best[2]:
-                best = (profile.name, applyPoint, cost, threshold)
+            if common is not None and (not gateOpen or threshold >= UNREACHABLE_THRESHOLD):
+                continue
+            if cost < bestCost:
+                bestCost = cost
+                best = (profile.name, applyPoint, cost,
+                        threshold if common is None else common)
 
         action, applyPoint, cost, threshold = best
         if action == HOLD:
             blocked = [c["action"] for c in candidates if c["excluded"]]
-            reason = ("리드타임·적용 불가로 전부 배제" if blocked and len(blocked) == len(candidates)
-                      else f"p_eff {risk:.3f} 가 모든 θₐ 에 미달")
+            if blocked and len(blocked) == len(candidates):
+                reason = "리드타임·적용 불가로 전부 배제"
+            elif gateOpen:
+                reason = f"p_eff {risk:.3f} > 공통 θ {common:.3f} 이나 쓸 수 있는 조치가 없음"
+            elif common is not None:
+                reason = f"p_eff {risk:.3f} 가 공통 θ {common:.3f} 에 미달"
+            else:
+                reason = f"p_eff {risk:.3f} 가 모든 θₐ 에 미달"
         else:
             reason = f"p_eff {risk:.3f} > θ {threshold:.3f}"
         return Decision(node=node, action=action, applyPoint=applyPoint, effectiveRisk=risk,

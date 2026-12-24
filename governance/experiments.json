@@ -15,7 +15,11 @@
         "policies": {
           "flag": "--policies",
           "default": "A4,A5,A6",
-          "pattern": "^A[1-6](,A[1-6])*$"
+          "pattern": "^A[1-7](,A[1-7])*$"
+        },
+        "commonThreshold": {
+          "flag": "--commonThreshold",
+          "pattern": "^(0(\\.[0-9]{1,4})?|1(\\.0{1,4})?)$"
         },
         "scenarios": {
           "flag": "--scenarios",

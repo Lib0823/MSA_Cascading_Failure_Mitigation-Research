@@ -43,13 +43,16 @@
 
 GRAF[1], DeepScaler[2], AGQ[3]는 그래프 신경망으로 서비스 의존 관계를 반영해 자원을 선제
 할당하고, FIRM[4]은 SLO 위반 서비스를 지역화한 뒤 강화학습으로 저수준 자원을 재할당한다. 이들의
-조치 공간은 자원 프로비저닝 한 축이며 예측 불확실성을 쓰지 않는다. Safe Remediation[5]은
+조치 공간은 자원 프로비저닝 한 축이며 예측 불확실성을 쓰지 않는다. SLO-Scaler[5]는
+위반 확률이 오르면 미리 증설하되 그 신용구간을 임계값 둘과 비교해 증설 폭을 정하며, 불확실성을 쓰지
+않을 때보다 SLO 위반과 스케일링 횟수가 줄어듦을 보였다. 그러나 조치가 레플리카 수 조절 하나이고,
+두 임계값은 조치의 비용이나 완화효과에서 유도하지 않은 고정값이다. Safe Remediation[6]은
 앙상블 불확실성과 가역성으로 복구 조치를 가르지만, 상류의 근본원인 분석이 끝난 뒤의
 사후 복구이고, 임계값이 조치 간에 균일하며, 위험 벡터에 완화효과 축이 없다.
 
 본 연구는 (ⅰ) 장애 이전에 개입하고, (ⅱ) 임계값을 조치마다 완화효과·가역성·즉시 비용에서 유도하며,
 (ⅲ) 원인에 따라 맞는 조치가 상충하는 이질 조치를 다룬다는 점에서 구분된다. 재시도가 부하를 키워
-시스템이 나쁜 상태에 갇히는 준안정 장애[6]는 DB 커넥션 고갈에서 CB 가 역효과를 내는 기전의 근거다.
+시스템이 나쁜 상태에 갇히는 준안정 장애[7]는 DB 커넥션 고갈에서 CB 가 역효과를 내는 기전의 근거다.
 
 ## Ⅲ. 제안 방법
 
@@ -69,7 +72,7 @@ p̄, 불확실성 u, 병목 유형 ŝ 를 내고, 의사결정 계층은 조치�
 노드 시계열을 의미 기준 6개 슬롯(f1 상태성 자원 포화율, f2 큐 대기율(풀 획득 대기), f3 처리량 대비
 용량비, f4 정규화 지연 p95, f5 자원 사용률, f6 오류율)으로 사상하고, 슬롯마다 현재값과 창 통계 3종을
 더한 자기 특징 24차원에 이웃 집계를 합쳐 174차원을 만든다. 예측기는 부트스트랩 표본으로 학습한
-그래디언트 부스팅(GBM) 5개의 앙상블[7]이며 멤버마다 시그모이드 보정을 적용한다. 멤버 확률에서 위험
+그래디언트 부스팅(GBM) 5개의 앙상블[8]이며 멤버마다 시그모이드 보정을 적용한다. 멤버 확률에서 위험
 확률 p̄ = mean(1 − P(정상)), 불확실성 u = var(1 − P(정상)), 병목 유형 ŝ(정상을 뺀 클래스의 argmax)를
 얻는다. GBM 은 특징 중요도로 최소 관측 집합을 추릴 수 있어 택했다(5.4절).
 
@@ -222,13 +225,16 @@ Spatio-temporal GNN and Q-learning," *Future Generation Computer Systems*, vol. 
 [4] H. Qiu, S. S. Banerjee, S. Jha, Z. T. Kalbarczyk, R. K. Iyer, "FIRM: An Intelligent Fine-grained
 Resource Management Framework for SLO-Oriented Microservices," *Proc. USENIX OSDI*, pp. 805–825, 2020.
 
-[5] C. Dai, Z. Yan, C. Lei, Q. Li, L. Zhang, "Safe Remediation as Risk-Constrained Intervention Decision in
+[5] S. Wang, X. Sun, S. Huang, B. Su, S. Xu, N. Awate, "SLO-Scaler: Uncertainty-Aware SLO-Driven
+Autoscaling for Microservices," arXiv:2608.18390, 2026.
+
+[6] C. Dai, Z. Yan, C. Lei, Q. Li, L. Zhang, "Safe Remediation as Risk-Constrained Intervention Decision in
 Microservice Systems," arXiv:2607.20005, 2026.
 
-[6] N. Bronson, A. Aghayev, A. Charapko, T. Zhu, "Metastable Failures in Distributed Systems," *Proc.
+[7] N. Bronson, A. Aghayev, A. Charapko, T. Zhu, "Metastable Failures in Distributed Systems," *Proc.
 HotOS*, pp. 221–227, 2021.
 
-[7] B. Lakshminarayanan, A. Pritzel, C. Blundell, "Simple and Scalable Predictive Uncertainty Estimation
+[8] B. Lakshminarayanan, A. Pritzel, C. Blundell, "Simple and Scalable Predictive Uncertainty Estimation
 using Deep Ensembles," *Advances in Neural Information Processing Systems 30 (NIPS)*, pp. 6402–6413, 2017.
 
 ---
@@ -275,7 +281,7 @@ using Deep Ensembles," *Advances in Neural Information Processing Systems 30 (NI
 | 🟠 | 접기별 오탐 편차(8~89%)를 숨겼다 | 5.4 에 원인(ŝ 가 정상 표본에도 정해짐)과 함께 |
 | 🟠 | "틀린 조치는 무조치보다 나쁠 수 있다"(서론)에 근거가 없었다 | §4 에 10-13 오선택 실측 한 문장 |
 | 🟠 | **분량 초과** — 2단 근사(9pt)로 약 3.2쪽이었고, 그림 1 이 링크되지 않았으며 단 폭에서 글자가 4pt 였다 | 겹치는 표현을 줄여 3쪽 + 참고문헌 몇 줄로, 그림은 단 폭 6.5pt 로 다시 그림 |
-| 🟡 | kubeadm → 실제는 minikube(vfkit, 내부 kubeadm) · CB 개방 조건 · 브라운아웃 미측정 · HPA S1 · 정책별 n · [7] 서지 | 각각 반영 |
+| 🟡 | kubeadm → 실제는 minikube(vfkit, 내부 kubeadm) · CB 개방 조건 · 브라운아웃 미측정 · HPA S1 · 정책별 n · [8] 서지 | 각각 반영 |
 
 **넣지 않은 것과 이유**
 - *"실측 mₐ(벌크헤드 S1·CB S3 ≤ 0)를 넣으면 엔진이 보류로 수렴해 A4 와 같아진다"* — 공식상 참이지만 10-13
@@ -295,10 +301,11 @@ using Deep Ensembles," *Advances in Neural Information Processing Systems 30 (NI
 
 ## 확인이 남은 것
 
-- **참고문헌** — [1]·[2]·[3]·[6] 은 Crossref, [5] 는 arXiv 원문, [4] 는 다른 논문의 참고문헌 목록, [7] 은
+- **참고문헌** — [1]·[2]·[3]·[7] 은 Crossref, [6] 은 arXiv 원문, [4] 는 다른 논문의 참고문헌 목록, [8] 은
   NeurIPS proceedings 메타데이터(pp. 6402–6413)로 확인했다(2026-11-24). 분량 때문에 원고에서 뺀 DOI —
   [1] 10.1145/3485983.3494866 · [2] 10.1109/ASE56229.2023.00038 · [3] 10.1016/j.future.2025.107909 ·
-  [6] 10.1145/3458336.3465286. 양식이 DOI 를 요구하면 되살린다
+  [7] 10.1145/3458336.3465286. 양식이 DOI 를 요구하면 되살린다. [5] SLO-Scaler 는 2026-12-25 에 더했고 arXiv
+  원문과 등록 정보로 확인했다(J40). 그 뒤 번호가 하나씩 밀렸다
 - **§2 의 Safe Remediation 구분선** — *사후(상류 RCA 이후)·조치 간 균일 임계값·완화효과 축 없음* 은 초록이
   아니라 **본문 인용**에서 온 것이다(proposal §3 재정의된 구분선, challenges J6·J14). 초록이 직접 확인하는
   것은 위험 분해(blast radius·reversibility·epistemic uncertainty)뿐이다
@@ -317,7 +324,8 @@ using Deep Ensembles," *Advances in Neural Information Processing Systems 30 (NI
   약 6.5pt 다(폭 700·글자 19px). 처음 그림(폭 760·13px)은 단 폭에서 4pt 로 읽히지 않아 다시 그렸다.
   흑백 인쇄에서는 증설 경로(점선)와 CB·벌크헤드 경로(실선)가 선 모양으로 구분된다
 - **분량** — [measurePages.py](measurePages.py) 로 잰다(A4 2단 근사이지 투고 양식이 아니다).
-  2026-11-24 기준 **본문 9pt: 3쪽 + 참고문헌 몇 줄**, **본문 10pt: 약 3.9쪽**. 투고처가 3쪽 상한이면서
+  2026-11-24 기준 **본문 9pt: 3쪽 + 참고문헌 몇 줄**, **본문 10pt: 약 3.9쪽**. 2026-12-25 에 SLO-Scaler 를
+  더한 뒤에도 쪽수는 둘 다 4쪽으로 같고, 마지막 쪽 글자는 9pt 209 → 491, 10pt 2,194 → 2,557 로 늘었다. 투고처가 3쪽 상한이면서
   10pt 양식이면 아래 순서로 줄인다(위에 있을수록 잃는 것이 적다)
   1. 5.2절 둘째 단락의 요청 단위 분산 문장 — 기전은 J32 에 있다
   2. 표 1 아래 주석을 표 캡션으로 합친다

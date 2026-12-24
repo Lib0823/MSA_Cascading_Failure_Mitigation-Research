@@ -18,11 +18,18 @@ A4    루프 없음. 무조치                    **오탐 비용의 기준선.*
 A5    제안 — `p_eff` 와 `θₐ` 게이팅        —
 A6    **신뢰도 미사용** — `p̄` 로만 argmin  **핵심 주장의 비교 대상.** A5 대비 열위여야
                                           *"신뢰도에 따라 가르는 것이 낫다"* 가 성립
+A7    **공통 임계값** — 모든 조치에 같은     *"기준이 조치마다 다른 것이 낫다"* 의 비교 대상
+      기준으로 개입 여부를 정한다          (J41). A5 와 개입 기준만 다르다
 ====  ==================================  ==========================================
 
 **A5 와 A6 의 차이는 κ 하나뿐이다.** A6 은 `κ=0` 이라 `p_eff = p̄` 로 환원되고
 불확실성이 선택에 들어가지 않는다. 같은 예측·같은 비용함수를 쓰므로 비교가
 깨끗하다 — 차이가 **신뢰도 반영 여부에서만** 온다.
+
+**A5 와 A7 의 차이는 개입 기준 하나뿐이다.** A7 도 `p_eff`(κ=1)를 쓰고 같은 비용함수로
+조치를 고르지만, 조치별 `θₐ` 대신 공통 임계값 하나를 넘을 때 개입한다. 값은 판정에 쓰지
+않는 셀에서 [calibrateCommonThreshold.py](../experiment/calibrateCommonThreshold.py) 로
+미리 정해 넘긴다. **기본값은 두지 않는다** — 임의의 값으로 돌면 비교군이 약해진다.
 
 ⚠️ Scale-out 은 K8s 가 필요하다
 ================================
@@ -59,7 +66,7 @@ NORMAL_LABEL = "정상"
 # 앱이 실행할 수 있는 조치. Scale-out 은 K8s 레플리카 증가라 여기 없다.
 APP_LEVEL_ACTIONS = {"CIRCUIT_BREAKER", "BULKHEAD", "BROWNOUT"}
 
-POLICIES = ("A1", "A2", "A3", "A4", "A5", "A6")
+POLICIES = ("A1", "A2", "A3", "A4", "A5", "A6", "A7")
 # 루프가 돌지 않는 정책. A1 은 HPA 에 맡기고 A4 는 아무것도 하지 않는다.
 PASSIVE_POLICIES = {"A1", "A4"}
 
@@ -71,9 +78,11 @@ class ControlLoop:
                  callGraph: dict, policy: str, periodSeconds: float = 5.0,
                  kappa: float = 1.0, availabilityLoss: float = 1.0,
                  predictionLeadSeconds: float = 30.0,
-                 warmupTicks: int = 15) -> None:
+                 warmupTicks: int = 15, commonThreshold: float | None = None) -> None:
         if policy not in POLICIES:
             raise ValueError(f"알 수 없는 정책: {policy} (가능: {POLICIES})")
+        if (policy == "A7") != (commonThreshold is not None):
+            raise ValueError("공통 임계값(commonThreshold)은 A7 에만, 그리고 반드시 준다")
         artifact = joblib.load(artifactPath)
         self.models = artifact["models"]
         self.classes = list(artifact["classes"])
@@ -88,7 +97,8 @@ class ControlLoop:
 
         # A6 은 κ=0 이다. p_eff = p̄ 로 환원되어 불확실성이 선택에 들어가지 않는다.
         self.engine = PolicyEngine(defaultProfiles(), availabilityLoss,
-                                   kappa=(0.0 if policy == "A6" else kappa))
+                                   kappa=(0.0 if policy == "A6" else kappa),
+                                   commonThreshold=commonThreshold)
         self.builder = onlineFeatures.ChainFeatureBuilder(
             nodes=callGraph["nodes"], callEdges=callGraph["callEdges"])
 
@@ -168,7 +178,7 @@ class ControlLoop:
             return {"action": action, "reason": f"단일조치 p̄={meanRisk:.3f} > 0.5",
                     "threshold": 0.5, "effectiveRisk": meanRisk}
 
-        # A5·A6 — 같은 비용함수를 쓰고 κ 만 다르다.
+        # A5·A6·A7 — 같은 비용함수를 쓴다. A6 은 κ, A7 은 개입 기준만 다르다.
         decision = self.engine.decide(
             node=node, nodeType="service", bottleneck=bottleneck,
             meanRisk=meanRisk, uncertainty=uncertainty,

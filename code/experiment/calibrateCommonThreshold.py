@@ -12,8 +12,8 @@ J40). 그것을 보이려면 모든 조치에 **같은 기준 하나**를 쓰는
 ===============
 
 보정용 A5 셀의 결정 로그에 노드 단위 정답 라벨을 붙이고([groundTruth.py](groundTruth.py)),
-임계값마다 A7 이 냈을 결정의 실현 비용을 센다. 비용의 정의는
-[kappaSensitivity.py](kappaSensitivity.py) `realisedCost` 와 같다.
+임계값마다 A7 이 냈을 결정의 실현 비용을 센다. 비용은 판정과 같은 함수
+([judgeH2.py](judgeH2.py) `decisionCost`)로 센다.
 
     정상 (p=0)   개입 → `Dₐ·Rₐ`          보류 → 0
     장애 (p=1)   개입 → `(1−mₐ)L + Dₐ`   보류 → `L`
@@ -43,11 +43,12 @@ sys.path.insert(0, str(HERE.parent / "model"))
 
 import comparePolicies as cmp  # noqa: E402
 import groundTruth  # noqa: E402
+import judgeH2  # noqa: E402
 import kappaSensitivity  # noqa: E402
 from policyEngine import HOLD, PolicyEngine, defaultProfiles  # noqa: E402
 
 CALIBRATION_POLICY = "A5"
-AVAILABILITY_LOSS = 1.0
+AVAILABILITY_LOSS = judgeH2.AVAILABILITY_LOSS
 GRID = [step / 1000 for step in range(1, 1000)]
 
 
@@ -55,7 +56,7 @@ def costPairs(decisions: list[dict], predictionLeadSeconds: float) -> list[tuple
     """결정마다 `(p_eff, 개입 비용, 보류 비용)`. 임계값과 무관한 부분을 한 번만 계산한다."""
     # 문턱이 0 이면 A7 이 개입할 때 고를 조치가 그대로 나온다.
     engine = PolicyEngine(defaultProfiles(), AVAILABILITY_LOSS, kappa=1.0, commonThreshold=0.0)
-    profiles = {p.name: p for p in defaultProfiles() if p.nodeType == "service"}
+    profiles = judgeH2.serviceProfiles()
     pairs = []
     for entry in decisions:
         if entry["truth"] is None:
@@ -64,16 +65,9 @@ def costPairs(decisions: list[dict], predictionLeadSeconds: float) -> list[tuple
                                  entry["meanRisk"], entry["uncertainty"], predictionLeadSeconds)
         if not math.isclose(decision.effectiveRisk, entry["effectiveRisk"], abs_tol=1e-9):
             raise ValueError("로그의 p_eff 가 κ=1 로 재현되지 않는다 — A5 기본 설정의 셀이 아니다")
-        normal = entry["truth"] == groundTruth.NORMAL
-        holdCost = 0.0 if normal else AVAILABILITY_LOSS
-        if decision.action == HOLD:
-            actCost = holdCost
-        else:
-            profile = profiles[decision.action]
-            actCost = (profile.disruption * profile.reversibility if normal else
-                       (1.0 - profile.mitigation(entry["bottleneck"])) * AVAILABILITY_LOSS
-                       + profile.disruption)
-        pairs.append((decision.effectiveRisk, actCost, holdCost))
+        pairs.append((decision.effectiveRisk,
+                      judgeH2.decisionCost(decision.action, entry["truth"], profiles),
+                      judgeH2.decisionCost(HOLD, entry["truth"], profiles)))
     return pairs
 
 

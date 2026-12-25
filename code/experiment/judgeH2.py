@@ -18,6 +18,9 @@
 S1 과 S3 은 같은 무게로 합쳐 한 번 판정한다(J42). 셀을 시나리오 안에서 평균하고 두 시나리오를
 평균한다. 시나리오별 값은 기술로만 낸다.
 
+장애를 넣었는데 느려지지 않은 셀도 빼지 않는다 — 조치가 잘 들은 셀이 빠져 비교가 치우친다. 주입이
+제대로 됐는지는 무조치(A4) 셀이 모두 느려졌는지로 본다(J43).
+
 ⚠️ `mₐ` 는 Scale-out 을 빼면 아직 가정값이다. 비용 판정은 그 값에 기댄다.
 """
 
@@ -42,6 +45,7 @@ import kappaSensitivity  # noqa: E402
 from policyEngine import HOLD, ActionProfile, defaultProfiles  # noqa: E402
 
 PROPOSED, BASELINES = "A5", ("A6", "A7")
+NO_ACTION = "A4"
 SCENARIOS = ("s1", "s3")
 AVAILABILITY_LOSS = 1.0
 
@@ -159,7 +163,7 @@ def applyMiddleShare(result: dict, middleShare: float) -> dict:
 def selectCells(ledger: pathlib.Path, calibration: dict) -> tuple[list[dict], str | None]:
     """판정에 쓸 셀과, 쓸 수 없으면 그 까닭."""
     cells = [c for c in kappaSensitivity.ownedCells(ledger)
-             if c["policy"] in (PROPOSED, *BASELINES) and c["scenario"] in SCENARIOS]
+             if c["policy"] in (NO_ACTION, PROPOSED, *BASELINES) and c["scenario"] in SCENARIOS]
     if not cells:
         return [], "판정할 셀이 없다"
     cohorts = {cmp.cohortOf(c)[1:] for c in cells}
@@ -177,9 +181,20 @@ def selectCells(ledger: pathlib.Path, calibration: dict) -> tuple[list[dict], st
 
 
 def notSlowed(cell: dict) -> bool:
-    """장애를 넣었는데 정상 구간보다 느려지지 않은 셀(EC0-V2 에 걸리는 셀)인가."""
+    """장애를 넣었는데 정상 구간보다 느려지지 않은 셀인가."""
     baseline, fault = episodeValidity.windowMedians(HERE, cell)
     return not fault > baseline * episodeValidity.INVALID_RATIO
+
+
+def injectionProblem(noAction: dict[str, list[bool]]) -> str | None:
+    """무조치 셀 `{시나리오: [느려지지 않았는가]}` 로 본 주입의 문제. 없으면 `None`."""
+    for scenario in SCENARIOS:
+        flags = noAction[scenario]
+        if len(flags) < MIN_REPEATS:
+            return f"{scenario} 의 무조치 셀이 {len(flags)}회로 {MIN_REPEATS}회에 못 미친다"
+        if any(flags):
+            return f"{scenario} 의 무조치 셀 {len(flags)}개 가운데 {sum(flags)}개가 느려지지 않았다"
+    return None
 
 
 def main() -> int:
@@ -205,12 +220,14 @@ def main() -> int:
         print(problem)
         return 1
 
-    suspect = [c["cellKey"] for c in cells if notSlowed(c)]
-    if suspect:
-        # 빼면 조치가 잘 들은 셀이 빠질 수 있고, 두면 EC0-V2 와 어긋난다. 인범이 정하기 전에는 계산하지 않는다(J42).
-        print(f"장애를 넣었는데 느려지지 않은 셀이 {len(suspect)}개 있다(EC0-V2): {', '.join(suspect)}\n"
-              "이 셀을 어떻게 다룰지 기준에 정한 뒤 판정한다.")
+    problem = injectionProblem({s: [notSlowed(c) for c in cells
+                                    if c["policy"] == NO_ACTION and c["scenario"] == s]
+                                for s in SCENARIOS})
+    if problem:
+        print(f"장애 주입을 확인할 수 없어 판정하지 않는다: {problem}")
         return 1
+    cells = [c for c in cells if c["policy"] != NO_ACTION]
+    unslowed = [c["cellKey"] for c in cells if notSlowed(c)]
 
     profiles = serviceProfiles()
     empty = lambda: {p: {s: [] for s in SCENARIOS} for p in (PROPOSED, *BASELINES)}  # noqa: E731
@@ -246,6 +263,8 @@ def main() -> int:
                     "goodput": statistics.fmean(goodputs[policy][scenario])}
                 print(f"  {scenario} {policy}: 셀 {len(values)}, 비용 {statistics.fmean(values):.4f}, "
                       f"goodput {statistics.fmean(goodputs[policy][scenario]):.1f}")
+    if unslowed:
+        print(f"느려지지 않은 셀 {len(unslowed)}개 (빼지 않음): {', '.join(unslowed)}")
     if saturated:
         print(f"⚠️ 호스트가 포화된 셀 {len(saturated)}개 (EC0-V1): {', '.join(saturated)}")
     if unusable:
@@ -255,6 +274,7 @@ def main() -> int:
     output.write_text(json.dumps({
         **result, "middleShare": arguments.middleShare, "byScenario": byScenario,
         "commonThreshold": calibration["commonThreshold"], "saturatedCells": saturated,
+        "unslowedCells": unslowed,
         "unusableCells": unusable, "failedActions": failed,
         "decisionPaths": sorted(c["decisionPath"] for c in cells),
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

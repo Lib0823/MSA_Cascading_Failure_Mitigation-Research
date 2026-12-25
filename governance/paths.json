@@ -1,0 +1,4 @@
+{
+  "results": ["code/experiment/results/", "code/chain/results/", "code/calibration/results/"],
+  "paper": ["docs/paper/draft-spring2027.md"]
+}

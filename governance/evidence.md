@@ -28,7 +28,7 @@
 - 방향: 부분
 - 종류: 실측
 - 값: 장애 없음, 예산 30 에서 증설 −53.5%, CPU HPA −25.1% / 예산 70 에서 +58.2%, +59.8%. 장애 중 증설 S1 +0.4%, S3 +0.3%
-- 파일: code/experiment/results/scaleOutEffect-budget-20261122-225008.json, code/experiment/results/hpaEffect-j33-20261123-075826.json, code/chain/results/k8s-budget/remediation-ledger.jsonl
+- 파일: code/experiment/results/scaleOutEffect-20261122-195336.json, code/experiment/results/scaleOutEffect-budget-20261122-225008.json, code/experiment/results/scaleOutEffect-j33-20261123-075826.json, code/experiment/results/hpaEffect-j32-20261123-000200.json, code/experiment/results/hpaEffect-j33-20261123-075826.json, code/chain/results/k8s-budget/remediation-ledger.jsonl
 - 기록: J32, J33
 - 검증: 미검증
 
@@ -63,9 +63,9 @@
 - 주장: H2
 - 방향: 미확정
 - 종류: 실측
-- 값: 비용 차이 p = 0.57, κ 비용 최소가 κ=0
+- 값: κ=1 과 κ=0 의 비용 차이 p = 0.57(17회). 결과 파일의 비용 곡선은 κ=0 이 가장 비싸고 κ=15 가 가장 싸지만, 비용 효과는 확정되지 않았다(J29). J25 의 「비용 최소 κ=0」 은 J28 이 라벨 오류로 정정했다
 - 파일: code/experiment/results/kappaSensitivity.json
-- 기록: J25, J29
+- 기록: J25, J28, J29
 - 검증: 미검증
 
 ## E7 폐루프 S1 에서 무조치가 가장 높은 goodput
@@ -90,8 +90,8 @@
 - 주장: H5a
 - 방향: 부분
 - 종류: 실측
-- 값: GBM 은 장애 없는 정상 표본 4,821건 중 35.2% 에 개입(거의 CB 장전, 표본당 비용 0.0002). 결정표는 0.0%
-- 파일: code/model/endToEnd.json, code/model/decisionTable.json
+- 값: GBM 은 장애 없는 정상 표본 4,821건 중 35.2% 에 개입(CB 장전 1,691건, 벌크헤드 4건, 표본당 비용 0.00013, Δ = 30초). 결정표는 0.0%
+- 파일: code/model/deltaSweep.json, code/model/decisionTable.json
 - 기록: J24, J26, J37
 - 검증: 미검증
 
@@ -109,7 +109,7 @@
 - 주장: H1
 - 방향: 지지
 - 종류: 실측
-- 값: 3클래스 F1 0.736 → 0.887(①→②)
+- 값: 3클래스 F1 0.736 → 0.887(②-self→②)
 - 파일: code/model/tierComparison.json, code/model/compareTiers.py
 - 기록: J36
 - 검증: 미검증

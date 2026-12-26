@@ -27,9 +27,9 @@
 - 주장: H4
 - 방향: 부분
 - 종류: 실측
-- 값: 장애 없음, 예산 30 에서 증설 −53.5%, CPU HPA −25.1% / 예산 70 에서 +58.2%, +59.8%. 장애 중 증설 S1 +0.4%, S3 +0.3%
+- 값: 장애 없음, 예산 30 에서 증설 −53.5%, CPU HPA −25.1% / 예산 70 에서 +58.2%, +59.8%. 장애 중 증설 S1 +0.4%, S3 +0.3%, HPA S1 +0.5%
 - 파일: code/experiment/results/scaleOutEffect-20261122-195336.json, code/experiment/results/scaleOutEffect-budget-20261122-225008.json, code/experiment/results/scaleOutEffect-j33-20261123-075826.json, code/experiment/results/hpaEffect-j32-20261123-000200.json, code/experiment/results/hpaEffect-j33-20261123-075826.json, code/chain/results/k8s-budget/remediation-ledger.jsonl
-- 기록: J32, J33
+- 기록: J32, J33, J44
 - 검증: 미검증
 
 ## E3 요청 단위 분산에서 S1 증설은 역효과

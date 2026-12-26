@@ -18,17 +18,17 @@
 - 주장: H4, H6
 - 방향: 부분
 - 종류: 실측
-- 값: Dₐ(SCALE_OUT) = 0.535(5회, 부트스트랩 95% CI 0.473~0.597), mₐ(S1) ≈ 0, θ = ∞(자동 배제)
-- 파일: code/experiment/results/scaleOutEffect-20261122-195336.json, code/experiment/scaleOutEffect.py, code/experiment/results/bootstrapIntervals.json
-- 기록: J31, J34, J44
+- 값: Dₐ(SCALE_OUT) = 0.535, mₐ(S1) ≈ 0, θ = ∞(자동 배제)
+- 파일: code/experiment/results/scaleOutEffect-20261122-195336.json, code/experiment/scaleOutEffect.py
+- 기록: J31, J34
 - 검증: 미검증
 
 ## E2 증설의 득실은 DB 커넥션 예산이 정한다
 - 주장: H4
 - 방향: 부분
 - 종류: 실측
-- 값: 장애 없음, 예산 30 에서 증설 −53.5%, CPU HPA −25.1% / 예산 70 에서 +58.2%, +59.8%. 장애 중 증설 S1 +0.4%, S3 +0.3%, HPA S1 +0.5%. 반복 3~5회의 부트스트랩 95% CI 는 결과 파일에 있고 판정에 쓰지 않는다
-- 파일: code/experiment/results/scaleOutEffect-20261122-195336.json, code/experiment/results/scaleOutEffect-budget-20261122-225008.json, code/experiment/results/scaleOutEffect-j33-20261123-075826.json, code/experiment/results/hpaEffect-j32-20261123-000200.json, code/experiment/results/hpaEffect-j33-20261123-075826.json, code/chain/results/k8s-budget/remediation-ledger.jsonl, code/experiment/results/bootstrapIntervals.json
+- 값: 장애 없음, 예산 30 에서 증설 −53.5%, CPU HPA −25.1% / 예산 70 에서 +58.2%, +59.8%. 장애 중 증설 S1 +0.4%, S3 +0.3%, HPA S1 +0.5%
+- 파일: code/experiment/results/scaleOutEffect-20261122-195336.json, code/experiment/results/scaleOutEffect-budget-20261122-225008.json, code/experiment/results/scaleOutEffect-j33-20261123-075826.json, code/experiment/results/hpaEffect-j32-20261123-000200.json, code/experiment/results/hpaEffect-j33-20261123-075826.json, code/chain/results/k8s-budget/remediation-ledger.jsonl
 - 기록: J32, J33, J44
 - 검증: 미검증
 
@@ -54,9 +54,9 @@
 - 주장: H2
 - 방향: 지지
 - 종류: 실측
-- 값: 벌크헤드 후보 결정의 보류 +8.8%p(17회, 부트스트랩 95% CI +6.9~+10.8%p)
-- 파일: code/experiment/results/decisions-A5-s1-r*.jsonl, code/experiment/results/policyComparison.json, code/experiment/results/bootstrapIntervals.json
-- 기록: J29, J44
+- 값: 벌크헤드 후보 결정의 보류 +8.8%p(17회, 95% CI +6.6~+10.9%p)
+- 파일: code/experiment/results/decisions-A5-s1-r*.jsonl, code/experiment/results/policyComparison.json
+- 기록: J29
 - 검증: 미검증
 
 ## E6 불확실성 할인의 비용 효과는 미확정
